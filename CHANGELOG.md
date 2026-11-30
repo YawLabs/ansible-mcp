@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   integration test pin it (fails without the flag on 2.22.0).
 
 ### Changed
+- oam floor raised to 0.22.0 (`OAM_MIN` in `bin/ansible-mcp.mjs`), the latest oam
+  release. oam 0.21.1 and older, 0.21.1 dev builds included, are now below the floor:
+  the launcher passes them over, and a host on one hands off. Re-verified through the
+  launcher on oam 0.22.0 (`ANSIBLE_MCP_RUNTIME=oam`, and in-process under
+  `oam run bin/ansible-mcp.mjs`): MCP handshake, tools/list (11 tools),
+  `ansible_role_interface` and `ansible_upgrade_impact`'s argument checks, with the
+  same answers as on Node.
 - Verified against ansible-core 2.22.0 and ansible-lint 26.11.1 (the full integration
   lane, Python 3.13): README requirements name them beside 2.21.5 / 26.10.1. The
   fixture regeneration recipe pins ansible-core 2.21.5 / ansible-lint 26.10.1, since
