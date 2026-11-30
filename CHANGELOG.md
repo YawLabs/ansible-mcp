@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] -- 2026-11-29
+
 ### Security
 - `ansible_config` runs `ansible-config dump -t base` (was no `-t`). ansible-core 2.22
   made every `ansible-config` action default to `-t all`, which imports every plugin in
