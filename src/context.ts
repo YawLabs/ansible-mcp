@@ -172,7 +172,13 @@ export class AnsibleContext {
     const key = `${mtime}|${JSON.stringify(p.env)}`;
     const hit = this.configCache.get(p.dir);
     if (hit && hit.key === key) return hit.dump;
-    const r = await this.runner.run("ansible-config", ["dump", "--format", "json"], {
+    // `-t base` is load-bearing, not cosmetic: ansible-core 2.22 made every
+    // ansible-config action default to `-t all`, which IMPORTS every plugin in
+    // the configured plugin paths (an ansible.cfg `lookup_plugins = ./x` runs
+    // ./x/*.py) -- and this is the one child without the safety env. `-t base`
+    // was already the default on 2.16-2.21 (same output there), and on 2.22 it
+    // restores the import-free dump F11 relies on.
+    const r = await this.runner.run("ansible-config", ["dump", "-t", "base", "--format", "json"], {
       cwd: p.dir,
       env: { ...(await this.quietEnv()), ...p.env },
     });

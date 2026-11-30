@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `ansible_config` runs `ansible-config dump -t base` (was no `-t`). ansible-core 2.22
+  made every `ansible-config` action default to `-t all`, which imports every plugin in
+  the plugin paths an ansible.cfg configures (`lookup_plugins = ./x` runs `./x/*.py`),
+  and the dump is the one Ansible child that runs without the safety env. Measured on
+  ansible-core 2.22.0: the default dump imported a marker plugin from each of the
+  lookup, callback, inventory and vars paths, `-t base` none; on 2.16.20, 2.18.20 and
+  2.21.6 `-t base` returns the same dump as before. New `plugin-paths/` fixture and an
+  integration test pin it (fails without the flag on 2.22.0).
+
 ### Changed
+- Verified against ansible-core 2.22.0 and ansible-lint 26.11.1 (the full integration
+  lane, Python 3.13): README requirements name them beside 2.21.5 / 26.10.1. The
+  fixture regeneration recipe pins ansible-core 2.21.5 / ansible-lint 26.10.1, since
+  2.22 dropped Python 3.12 on the controller.
 - The release pre-flight checks the Yaw MCP floor: `scripts/check-yaw-mcp-floor.mjs`
   (`npm run check:yaw-mcp-floor`) fails on drift between `YAW_MCP_MIN` 1.1.13, the README's
   "Yaw MCP 1.1.13 or newer" and the `@yawlabs/mcp-compliance` devDependency (`^0.20.4`, the range

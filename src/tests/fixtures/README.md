@@ -66,6 +66,13 @@ records which markers each command touched, with and without the server's safety
 executable bit (`vault-pass.sh`, `inventory/inv.sh`); git on Windows may not keep it, so the integration test sets it
 on its temp copy.
 
+## plugin-paths/
+
+An `ansible.cfg` whose `lookup_plugins`, `callback_plugins`, `inventory_plugins` and `vars_plugins` point at local
+dirs, each holding a plugin that touches `configured-<type>-plugin-import` under `$ANSIBLE_MCP_MARK_DIR` when it is
+imported. ansible-core 2.22's `ansible-config dump` defaults to `-t all` and imports all four; the server's
+`-t base` imports none (design.md F11). Used only by the integration test.
+
 ## output/
 
 | Dir | What |
@@ -83,11 +90,12 @@ on its temp copy.
 
 ## Regenerating
 
-Requires WSL (or Linux/macOS) with Python 3.12 and network access to Galaxy. Keep the distro alive while you work
+Requires WSL (or Linux/macOS) with Python 3.12 and network access to Galaxy. Pin the captured versions: ansible-core
+2.22 dropped Python 3.12 on the controller, so an unpinned install resolves differently per interpreter. Keep the distro alive while you work
 (`wsl -d Ubuntu -- sleep 14400` in the background): when no WSL process is running the distro stops after a few
 seconds and `/tmp` is emptied on the next start.
 
-1. `uv venv /tmp/ansible-mcp-venv && VIRTUAL_ENV=/tmp/ansible-mcp-venv uv pip install ansible-core ansible-lint`
+1. `uv venv /tmp/ansible-mcp-venv && VIRTUAL_ENV=/tmp/ansible-mcp-venv uv pip install ansible-core==2.21.5 ansible-lint==26.10.1`
 2. `export ANSIBLE_HOME=/tmp/ansible-mcp-work/home ANSIBLE_COLLECTIONS_PATH=/tmp/ansible-mcp-work/collections
    PATH=/tmp/ansible-mcp-venv/bin:$PATH NO_COLOR=1`
 3. `ansible-galaxy collection install -p $ANSIBLE_COLLECTIONS_PATH 'ansible.posix:==1.5.4' 'community.general:==9.5.2'`

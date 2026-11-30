@@ -169,7 +169,7 @@ describe.skipIf(!reachable)("integration: real Ansible", () => {
     process.env.ANSIBLE_MCP_MARK_DIR = MARKS;
     if (!COLLS) delete process.env.ANSIBLE_COLLECTIONS_PATH;
     expect(side(["mkdir", "-p", WORK]).code).toBe(0);
-    for (const name of ["project", "hostile"]) {
+    for (const name of ["project", "hostile", "plugin-paths"]) {
       expect(side(["cp", "-r", toSideFixture(join(FIXTURES, name)), `${WORK}/${name}`]).code).toBe(0);
     }
     // DrvFs copies arrive as 0777, and Ansible ignores a cfg in a world-writable dir (F22).
@@ -288,6 +288,19 @@ describe.skipIf(!reachable)("integration: real Ansible", () => {
     }
     // Exactly the residue design.md R1 documents; vault-password-script, inventory-script and the rest never ran.
     expect(markers()).toEqual(["hosts-lookup", "play-name-lookup", "vars-files-lookup", "vars-plugin-import"]);
+  });
+
+  it("ansible_config imports no plugin from the configured plugin paths (ansible-core 2.22 dump -t all)", {
+    timeout: 120_000,
+  }, async () => {
+    // ansible-config dump is the one child without the safety env. ansible-core
+    // 2.22 defaults it to `-t all`, which imports every plugin in the configured
+    // lookup/callback/inventory/vars paths; the server pins `-t base`.
+    side(["rm", "-r", "-f", MARKS]);
+    const r = await call(client, "ansible_config", { dir: `${SERVER_WORK}${isWin ? "\\" : "/"}plugin-paths` });
+    expect(r.isError, r.text).toBe(false);
+    expect(r.text).toContain("DEFAULT_FORKS = 3  (ansible.cfg)");
+    expect(markers()).toEqual([]);
   });
 
   it("never runs a vault_password_file script from the effective ansible.cfg, --version probes included", {

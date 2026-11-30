@@ -8,7 +8,7 @@ import {
 } from "./redact.js";
 
 /**
- * `ansible-config dump --format json` (design.md F11): an array of
+ * `ansible-config dump -t base --format json` (design.md F11): an array of
  * `{name, origin, value}` that ends with `{"GALAXY_SERVERS": {<server>: [{name,
  * origin, type, value}, ...]}}`. Galaxy server tokens and passwords come out in
  * clear text, so they are always redacted here. Pure.

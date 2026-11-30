@@ -213,7 +213,7 @@ reads whatever directory a call names, so there is nothing narrow to grant.
 ## Requirements
 
 - Node.js 20+
-- ansible-core on the control node (verified with 2.21.5); ansible-lint for `ansible_lint_summary` (verified with 26.10.1)
+- ansible-core on the control node (verified with 2.21.5 and 2.22.0; 2.22 needs Python 3.13+ on the control node); ansible-lint for `ansible_lint_summary` (verified with 26.10.1 and 26.11.1)
 - Windows: WSL with ansible-core installed in a distro, and `ANSIBLE_MCP_COMMAND_PREFIX` set. Without it, only `ansible_project_info` (static half) and `ansible_role_interface` (local files) answer; the rest say what to set.
 - `ansible_upgrade_impact`: Galaxy (or your configured servers) reachable the first time a target version is requested; later runs for that version are offline
 

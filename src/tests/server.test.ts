@@ -279,6 +279,13 @@ describe("server", () => {
     }
     const dump = calls.find((c) => c.tool === "ansible-config")!;
     expect(dump.env.ANSIBLE_VAULT_PASSWORD_FILE).toBe(process.env.ANSIBLE_VAULT_PASSWORD_FILE);
+    // The unsafe-env child must stay import-free: ansible-core 2.22's default
+    // `-t all` imports every plugin in the configured plugin paths.
+    const dumps = calls.filter((x) => x.tool === "ansible-config" && x.args.includes("dump"));
+    expect(dumps.length).toBeGreaterThan(0);
+    for (const c of dumps) {
+      expect(c.args.join(" "), `ansible-config ${c.args.join(" ")}`).toMatch(/(^| )-t base( |$)/);
+    }
   });
 
   it("refuses play-level lookups before spawning ansible-playbook or ansible-lint (R1)", async () => {

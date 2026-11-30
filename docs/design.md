@@ -186,6 +186,12 @@ hostile cfg. The result is a JSON array of `{name, origin, value}`. Origin is on
    server `token` and `password` values appear in clear text** (`config/galaxy-servers.json`). A setting overridden
    by env shows only the env origin; the cfg value is lost.
 
+   ansible-core 2.22 changed the premise: every `ansible-config` action now defaults to `-t all`, which imports
+   every plugin in the configured plugin paths (an ansible.cfg `lookup_plugins = ./x` runs `./x/*.py`). Measured
+   on 2.22.0 with a marker plugin in each of the lookup/callback/inventory/vars paths: the default dump touched all
+   four markers, `-t base` none. `-t base` gives output identical to the old default on 2.16.20, 2.18.20 and
+   2.21.6, so the server always passes it (fixture `plugin-paths/`, pinned by the integration test).
+
 F12. **`ansible-galaxy collection list --format json` and `role list`.**
    * The collection list is `{"<path>/ansible_collections": {"<ns.name>": {"version": "x"}}}`, and `{}` when
      nothing matches.
@@ -1118,7 +1124,7 @@ The tag-inheritance display drops tags that are only inherited from the play, so
 }
 ```
 
-Annotations: READ_ONLY_LOCAL. Command: `ansible-config dump [--only-changed] --format json`, run without the safety
+Annotations: READ_ONLY_LOCAL. Command: `ansible-config dump -t base [--only-changed] --format json`, run without the safety
 env (F11). The result is parsed as the array of `{name, origin, value}` plus the trailing `GALAXY_SERVERS` object.
 
 Output (from `config/only-changed.json`, as a user without our scratch env would see it):
