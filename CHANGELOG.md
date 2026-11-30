@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `oam run bin/ansible-mcp.mjs`): MCP handshake, tools/list (11 tools),
   `ansible_role_interface` and `ansible_upgrade_impact`'s argument checks, with the
   same answers as on Node.
+- Yaw MCP floor raised to 1.1.18 (`YAW_MCP_MIN`, README "Tested with Yaw MCP 1.1.18 or
+  newer"); `@yawlabs/mcp-compliance` stays `^0.20.4`, the range Yaw MCP 1.1.18 pins.
 - Verified against ansible-core 2.22.0 and ansible-lint 26.11.1 (the full integration
   lane, Python 3.13): README requirements name them beside 2.21.5 / 26.10.1. The
   fixture regeneration recipe pins ansible-core 2.21.5 / ansible-lint 26.10.1, since
