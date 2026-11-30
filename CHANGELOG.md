@@ -31,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lane, Python 3.13): README requirements name them beside 2.21.5 / 26.10.1. The
   fixture regeneration recipe pins ansible-core 2.21.5 / ansible-lint 26.10.1, since
   2.22 dropped Python 3.12 on the controller.
+- `@biomejs/biome` `~2.6.9` (was `~2.4.11`); `biome.json` migrated (`preset`), and the
+  fixtures exclude rewritten as `!**/src/tests/fixtures` because 2.6 no longer honoured
+  the trailing-slash form and reformatted the captured YAML and vault payloads.
+  `@types/node` 26.6.11 in the lockfile. Dev tooling only.
 - The release pre-flight checks the Yaw MCP floor: `scripts/check-yaw-mcp-floor.mjs`
   (`npm run check:yaw-mcp-floor`) fails on drift between `YAW_MCP_MIN` 1.1.13, the README's
   "Yaw MCP 1.1.13 or newer" and the `@yawlabs/mcp-compliance` devDependency (`^0.20.4`, the range

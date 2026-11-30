@@ -56,7 +56,7 @@
     "esbuild": "^0.28.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "~2.4.11",
+    "@biomejs/biome": "~2.6.9",
     "@types/node": "^26.0.0",
     "@yawlabs/mcp-compliance": "^0.20.4",
     "tsup": "^8.4.0",
