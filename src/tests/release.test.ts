@@ -39,14 +39,19 @@ function findBash(): string | null {
 }
 const BASH = findBash();
 
-/** Runs `script` (with release.sh's `fns` defined first) in bash; args are $1... */
-function runBash(fns: string[], script: string, args: string[] = []): string {
+/**
+ * Runs `script` (with release.sh's `fns` defined first) in bash; args are $1...
+ * A value that must keep a trailing CR goes in `env`: MSYS bash strips one from
+ * argv on Windows, but not from the environment.
+ */
+function runBash(fns: string[], script: string, args: string[] = [], env: Record<string, string> = {}): string {
   if (!BASH) throw new Error("no bash");
   const body = `${fns.map(shellFunction).join("\n")}\n${script}\n`;
   const r = spawnSync(BASH, ["-c", body, "release-test", ...args], {
     encoding: "utf8",
     timeout: 20_000,
     windowsHide: true,
+    env: { ...process.env, ...env },
   });
   if (r.status !== 0) throw new Error(`bash exited ${r.status}: ${r.stderr}`);
   return r.stdout.trim();
@@ -130,5 +135,49 @@ describe("release.sh mcp-publisher pin", () => {
     expect(arch("darwin", "x86_64", "", "", "")).toBe("amd64");
     // The Windows-only environment is ignored elsewhere.
     expect(arch("linux", "x86_64", "", "", "ARMv8")).toBe("amd64");
+  });
+});
+
+describe("release.sh MCP Registry token check", () => {
+  // Real-shaped, not real: ghp_ plus 36 alphanumerics.
+  const PAT = "ghp_Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0UvWxYz";
+
+  it.skipIf(!BASH)("registry_token_accepted takes only a whole classic PAT", () => {
+    const accepted = (token: string) =>
+      runBash(["registry_token_accepted"], 'if registry_token_accepted "$TOKEN"; then echo yes; else echo no; fi', [], {
+        TOKEN: token,
+      });
+    expect(accepted(PAT)).toBe("yes");
+    expect(accepted("ghp_")).toBe("no");
+    // A CRLF ~/.bash_profile line leaves a CR on the exported value.
+    expect(accepted(`${PAT}\r`)).toBe("no");
+    expect(accepted(`gho_${PAT.slice(4)}`)).toBe("no");
+    expect(accepted(`github_pat_${PAT.slice(4)}`)).toBe("no");
+    expect(accepted(`${PAT} `)).toBe("no");
+    expect(accepted("")).toBe("no");
+  });
+
+  it.skipIf(!BASH)("resolve_registry_auth names the CR case without printing the token", () => {
+    const resolve = (token: string) =>
+      runBash(
+        ["registry_token_accepted", "resolve_registry_auth"],
+        'fail() { echo "FAIL: $1"; exit 0; }\nMCP_REGISTRY_TOKEN="$TOKEN" resolve_registry_auth\necho "ok"',
+        [],
+        { TOKEN: token },
+      );
+    expect(resolve(PAT)).toBe("ok");
+    const cr = resolve(`${PAT}\r`);
+    expect(cr).toMatch(/^FAIL: MCP_REGISTRY_TOKEN starts with ghp_ but is not a whole classic PAT/);
+    expect(cr).toContain("trailing CR");
+    expect(cr).not.toContain(PAT.slice(4));
+    expect(resolve("gho_abc")).toMatch(/^FAIL: MCP_REGISTRY_TOKEN is a gho_ token, not a classic PAT/);
+  });
+
+  it("is checked in pre-flight, before step 1, and again at step 7", () => {
+    const preflight = releaseSh.indexOf("if [ -f server.json ]; then\n  resolve_registry_auth\n");
+    expect(preflight).toBeGreaterThan(releaseSh.indexOf("resolve_registry_auth() {"));
+    expect(preflight).toBeLessThan(releaseSh.indexOf('step 1 "'));
+    const step7 = releaseSh.indexOf('step 7 "Publish to MCP Registry"');
+    expect(releaseSh.indexOf("\n  resolve_registry_auth\n", step7)).toBeGreaterThan(step7);
   });
 });
