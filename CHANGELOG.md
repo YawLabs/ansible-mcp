@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `release.sh` passes the registry token to `mcp-publisher login github` in the
+  `MCP_GITHUB_TOKEN` environment variable instead of `-token`, on the first login and on
+  every retry refresh, so the PAT no longer appears in the process list during the login.
+
 ## [0.1.6] -- 2026-11-29
 
 ### Security
