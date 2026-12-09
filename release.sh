@@ -270,6 +270,18 @@ fi
 # halfway (or, worse, read as "already in sync").
 command -v jq >/dev/null   || fail "jq not installed (needed to sync server.json)"
 
+# True when this run's push already happened: v$VERSION exists locally and on
+# origin as the same tag object, and it names HEAD. Reads git and origin on
+# every call (never cached), so pre-flight and step 4 each see the state as it
+# is then. Called only in conditions (set -e does not apply there).
+release_tag_pushed_at_head() {
+  git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null || return 1
+  [ "$(git rev-parse "v${VERSION}^{commit}")" = "$(git rev-parse HEAD)" ] || return 1
+  local origin_tag_sha
+  origin_tag_sha=$(git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | awk '{print $1}' || true)
+  [ -n "$origin_tag_sha" ] && [ "$origin_tag_sha" = "$(git rev-parse "refs/tags/v${VERSION}")" ]
+}
+
 # Branch check: in CI we are on a detached HEAD at the tag commit, which is fine.
 if [ "$IS_CI" != "true" ]; then
   CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
@@ -295,8 +307,21 @@ if [ "$IS_CI" != "true" ]; then
   # Up to date with origin/main: a release cut from a stale main would tag and
   # publish a commit that is missing what is already on origin. Ahead is fine
   # (a resume run's unpushed bump commit).
+  #
+  # The exception is a resume whose push already happened: v$VERSION exists
+  # locally and on origin, as the same tag object, naming HEAD. Nothing will be
+  # pushed then (step 4 skips the push), so origin/main moving on past the
+  # release commit is harmless -- and requiring HEAD to contain it made the
+  # resume impossible, since pulling moves HEAD off the tag and step 3's
+  # tag-at-HEAD check then refuses. That case only requires origin/main to
+  # contain HEAD, i.e. the release commit really landed on main.
   git fetch origin main || fail "git fetch origin main failed -- cannot verify main is up to date"
-  if ! git merge-base --is-ancestor origin/main HEAD; then
+  if release_tag_pushed_at_head; then
+    if ! git merge-base --is-ancestor HEAD origin/main; then
+      fail "v${VERSION} is on origin at HEAD ($(git rev-parse --short HEAD)), but origin/main ($(git rev-parse --short origin/main)) does not contain that commit -- the release commit never landed on main. Resolve that before re-running."
+    fi
+    info "Resuming v${VERSION}: its tag and commit are already on origin"
+  elif ! git merge-base --is-ancestor origin/main HEAD; then
     fail "Local main is behind origin/main ($(git rev-parse --short origin/main)) -- pull before releasing"
   fi
 fi
@@ -537,8 +562,16 @@ else
     fi
   fi
 
-  git push origin main --follow-tags
-  info "Pushed commit and tag"
+  # Re-read here, not carried over from pre-flight: a resume whose tag and
+  # commit are already on origin pushes nothing -- with origin/main moved on
+  # past the release commit, `git push origin main` would be refused as a
+  # non-fast-forward.
+  if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin/main; then
+    info "v${VERSION} and its commit are already on origin -- nothing to push"
+  else
+    git push origin main --follow-tags
+    info "Pushed commit and tag"
+  fi
 fi
 
 # Step 5: Publish to npm

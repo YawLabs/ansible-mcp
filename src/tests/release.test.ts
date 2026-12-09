@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -49,7 +50,8 @@ function runBash(fns: string[], script: string, args: string[] = [], env: Record
   const body = `${fns.map(shellFunction).join("\n")}\n${script}\n`;
   const r = spawnSync(BASH, ["-c", body, "release-test", ...args], {
     encoding: "utf8",
-    timeout: 20_000,
+    // Generous: the resume case runs ~20 git commands, slow on Windows.
+    timeout: 90_000,
     windowsHide: true,
     env: { ...process.env, ...env },
   });
@@ -180,4 +182,89 @@ describe("release.sh MCP Registry token check", () => {
     const step7 = releaseSh.indexOf('step 7 "Publish to MCP Registry"');
     expect(releaseSh.indexOf("\n  resolve_registry_auth\n", step7)).toBeGreaterThan(step7);
   });
+});
+
+describe("release.sh resume after the push", () => {
+  it("pre-flight needs only origin/main to contain HEAD once the tag is on origin at HEAD", () => {
+    // origin/main moving past the release commit made the old check fail, and
+    // pulling moved HEAD off the tag, so the resume could not run at all.
+    const at = releaseSh.indexOf("  if release_tag_pushed_at_head; then\n");
+    expect(at).toBeGreaterThan(-1);
+    expect(releaseSh.slice(at)).toMatch(
+      /^ {2}if release_tag_pushed_at_head; then\n {4}if ! git merge-base --is-ancestor HEAD origin\/main; then\n {6}fail /,
+    );
+    const ordinary = releaseSh.indexOf("  elif ! git merge-base --is-ancestor origin/main HEAD; then\n", at);
+    expect(ordinary).toBeGreaterThan(at);
+    // Fetched before either check, and defined before pre-flight calls it.
+    expect(releaseSh.lastIndexOf("git fetch origin main ||", at)).toBeGreaterThan(-1);
+    expect(releaseSh.indexOf("\nrelease_tag_pushed_at_head() {\n")).toBeLessThan(at);
+    expect(releaseSh).toContain('git ls-remote --tags origin "refs/tags/v${VERSION}"');
+  });
+
+  it("step 4 skips the push when the tag and commit are already on origin", () => {
+    const step4 = releaseSh.slice(releaseSh.indexOf('step 4 "Push to origin"'), releaseSh.indexOf('step 5 "'));
+    expect(step4).toMatch(
+      /if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n {4}info "[^"]*nothing to push"\n {2}else\n {4}git push origin main --follow-tags\n/,
+    );
+    // The skip must not bypass the tag-drift check above it.
+    expect(step4.indexOf('fail "Tag v${VERSION} exists on origin at')).toBeLessThan(
+      step4.indexOf("if release_tag_pushed_at_head"),
+    );
+  });
+
+  it.skipIf(!BASH)(
+    "release_tag_pushed_at_head reads the local and origin tag against HEAD",
+    () => {
+      const work = mkdtempSync(join(tmpdir(), "ansible-mcp-release-"));
+      try {
+        const out = runBash(
+          ["release_tag_pushed_at_head"],
+          [
+            "set -e",
+            'cd "$WORK"',
+            "export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid",
+            "export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null",
+            'q() { git -c init.defaultBranch=main -c core.hooksPath=/dev/null -c tag.gpgSign=false -c commit.gpgSign=false "$@" >/dev/null 2>&1; }',
+            'check() { if release_tag_pushed_at_head; then echo "$1=yes"; else echo "$1=no"; fi; }',
+            "q init --bare origin.git",
+            "q clone origin.git a && cd a",
+            "q commit --allow-empty -m one && q push origin HEAD:main",
+            "VERSION=1.2.3",
+            'q commit --allow-empty -m "v${VERSION}" && q tag -a "v${VERSION}" -m "v${VERSION}"',
+            "check local-only",
+            'q push origin HEAD:main "refs/tags/v${VERSION}"',
+            "check pushed",
+            // Someone else moves origin/main past the release commit.
+            "(cd .. && q clone origin.git b && cd b && q commit --allow-empty -m later && q push origin HEAD:main)",
+            "q fetch origin main",
+            "check moved-on",
+            "git merge-base --is-ancestor HEAD origin/main && echo contained=yes",
+            // Pulling moves HEAD off the tag.
+            "q merge --ff-only origin/main",
+            "check pulled",
+            'q reset --hard "v${VERSION}^{commit}"',
+            // A different tag object of the same name on origin is drift, not a resume.
+            'q tag -d "v${VERSION}" && q tag -a "v${VERSION}" -m "re-tagged"',
+            "check drift",
+            "VERSION=9.9.9",
+            "check other-version",
+          ].join("\n"),
+          [],
+          { WORK: work },
+        );
+        expect(out.split("\n")).toEqual([
+          "local-only=no",
+          "pushed=yes",
+          "moved-on=yes",
+          "contained=yes",
+          "pulled=no",
+          "drift=no",
+          "other-version=no",
+        ]);
+      } finally {
+        rmSync(work, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 });
