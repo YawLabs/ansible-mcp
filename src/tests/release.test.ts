@@ -188,12 +188,12 @@ describe("release.sh resume after the push", () => {
   it("pre-flight needs only origin/main to contain HEAD once the tag is on origin at HEAD", () => {
     // origin/main moving past the release commit made the old check fail, and
     // pulling moved HEAD off the tag, so the resume could not run at all.
-    const at = releaseSh.indexOf("  if release_tag_pushed_at_head; then\n");
+    const at = releaseSh.indexOf("\nif release_tag_pushed_at_head; then\n");
     expect(at).toBeGreaterThan(-1);
     expect(releaseSh.slice(at)).toMatch(
-      /^ {2}if release_tag_pushed_at_head; then\n {4}if ! git merge-base --is-ancestor HEAD origin\/main; then\n {6}fail /,
+      /^\nif release_tag_pushed_at_head; then\n {2}if ! git merge-base --is-ancestor HEAD origin\/main; then\n {4}fail /,
     );
-    const ordinary = releaseSh.indexOf("  elif ! git merge-base --is-ancestor origin/main HEAD; then\n", at);
+    const ordinary = releaseSh.indexOf("\nelif ! git merge-base --is-ancestor origin/main HEAD; then\n", at);
     expect(ordinary).toBeGreaterThan(at);
     // Fetched before either check, and defined before pre-flight calls it.
     expect(releaseSh.lastIndexOf("git fetch origin main ||", at)).toBeGreaterThan(-1);
@@ -204,7 +204,7 @@ describe("release.sh resume after the push", () => {
   it("step 4 skips the push when the tag and commit are already on origin", () => {
     const step4 = releaseSh.slice(releaseSh.indexOf('step 4 "Push to origin"'), releaseSh.indexOf('step 5 "'));
     expect(step4).toMatch(
-      /if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n {4}info "[^"]*nothing to push"\n {2}else\n {4}git push origin main --follow-tags\n/,
+      /\nif release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n {2}info "[^"]*nothing to push"\nelse\n {2}git push origin main --follow-tags\n/,
     );
     // The skip must not bypass the tag-drift check above it.
     expect(step4.indexOf('fail "Tag v${VERSION} exists on origin at')).toBeLessThan(
@@ -267,4 +267,23 @@ describe("release.sh resume after the push", () => {
     },
     120_000,
   );
+});
+
+describe("release.sh has no CI release path", () => {
+  it("names no workflow, Actions, OIDC or CI-mode branch", () => {
+    // This repo never runs GitHub Actions; the workstation is the only publisher.
+    for (const text of [releaseSh, readFileSync(join(REPO_ROOT, "scripts", "lint.mjs"), "utf8")]) {
+      expect(text).not.toMatch(/release\.yml|github actions|oidc|IS_CI|GITHUB_REF_NAME|--provenance|gh run /i);
+    }
+    // A version argument is required: there is no tag-derived CI mode.
+    expect(releaseSh).toMatch(/^if \[ -z "\$VERSION" \]; then\n {2}echo "Usage: /m);
+    // Exactly one npm publish, the workstation's.
+    expect([...releaseSh.matchAll(/^\s*if npm publish /gm)]).toHaveLength(1);
+  });
+
+  it("documents that mcp-publisher reads MCP_GITHUB_TOKEN when -token is empty", () => {
+    // github-at.go, v1.3.6 through v1.8.23: an empty -token falls back to it.
+    expect(releaseSh).toContain("MCP_GITHUB_TOKEN when -token is empty");
+    expect(releaseSh).not.toMatch(/reads no token env/i);
+  });
 });
