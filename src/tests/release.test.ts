@@ -283,7 +283,53 @@ describe("release.sh has no CI release path", () => {
 
   it("documents that mcp-publisher reads MCP_GITHUB_TOKEN when -token is empty", () => {
     // github-at.go, v1.3.6 through v1.8.23: an empty -token falls back to it.
-    expect(releaseSh).toContain("MCP_GITHUB_TOKEN when -token is empty");
+    expect(releaseSh).toContain('reads os.Getenv("MCP_GITHUB_TOKEN") when -token is');
     expect(releaseSh).not.toMatch(/reads no token env/i);
+  });
+});
+
+describe("release.sh MCP Registry login", () => {
+  it("hands every login the checked token in MCP_GITHUB_TOKEN, never on the command line", () => {
+    // On the command line (-token) the PAT shows in the process list; the
+    // first login and the per-retry refresh both use the env form.
+    const logins = [...releaseSh.matchAll(/^[^\n]*"\$MP" login github[^\n]*/gm)].map((m) => m[0]);
+    expect(logins).toHaveLength(2);
+    for (const login of logins) {
+      expect(login).toMatch(
+        /^\s*MCP_GITHUB_TOKEN="\$MCP_REGISTRY_LOGIN_TOKEN" mcp_bounded "\$MP" login github >\/dev\/null \\$/,
+      );
+      expect(login).not.toMatch(/-token/);
+    }
+    // No executable line or operator hint passes -token (comments may name the flag).
+    const code = releaseSh.split("\n").filter((l) => !/^\s*#/.test(l));
+    expect(code.filter((l) => /login github[^\n]*-token/.test(l))).toEqual([]);
+  });
+
+  it.skipIf(!BASH)("the login line passes MCP_GITHUB_TOKEN through mcp_bounded and drops it after", () => {
+    // release.sh's own first login line, run against a stub mcp-publisher that
+    // prints its argv and whether the env var reached it; mcp_bounded runs it
+    // directly (no timeout binary).
+    const loginLine = releaseSh.match(/^\s*([^\n#]*"\$MP" login github[^\n]*?) >\/dev\/null \\$/m)?.[1];
+    if (!loginLine) throw new Error("release.sh has no login line");
+    const dir = mkdtempSync(join(tmpdir(), "mp-stub-"));
+    try {
+      const out = runBash(
+        ["mcp_bounded"],
+        [
+          'MP="$1"',
+          `printf '#!/bin/bash\\necho "argv=$*"\\necho "env=\${MCP_GITHUB_TOKEN:-unset}"\\n' > "$MP"`,
+          'chmod +x "$MP"',
+          "MCP_TIMEOUT_READY=1 MCP_TIMEOUT_BIN=",
+          "unset MCP_GITHUB_TOKEN",
+          "MCP_REGISTRY_LOGIN_TOKEN=ghp_stubtoken123",
+          loginLine,
+          'echo "after=${MCP_GITHUB_TOKEN:-unset}"',
+        ].join("\n"),
+        [join(dir, "mcp-publisher").replace(/\\/g, "/")],
+      );
+      expect(out.split(/\r?\n/)).toEqual(["argv=login github", "env=ghp_stubtoken123", "after=unset"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
