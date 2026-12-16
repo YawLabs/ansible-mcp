@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] -- 2026-12-16
+
 ### Security
 - `release.sh` passes the registry token to `mcp-publisher login github` in the
   `MCP_GITHUB_TOKEN` environment variable instead of `-token`, on the first login and on
