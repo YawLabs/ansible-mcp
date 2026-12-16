@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MCP_GITHUB_TOKEN` environment variable instead of `-token`, on the first login and on
   every retry refresh, so the PAT no longer appears in the process list during the login.
 
+### Changed
+- oam floor raised to 0.25.0 (`OAM_MIN` in `bin/ansible-mcp.mjs`), the latest oam
+  release. oam 0.24.0 and older, 0.24.0 dev builds included, are now below the floor:
+  the launcher passes them over, and a host on one hands off. oam 0.25.0 is a
+  package-manager release (install/add/update and the .npmrc handling); the `oam run`
+  and `oam check` paths this repo uses are unchanged, and re-verified through the
+  launcher on oam 0.25.0 (`ANSIBLE_MCP_RUNTIME=oam`, and in-process under
+  `oam run bin/ansible-mcp.mjs`): MCP handshake, tools/list (11 tools),
+  `ansible_role_interface` and `ansible_upgrade_impact`'s argument checks, with the
+  same answers as on Node.
+- Yaw MCP floor raised to 1.2.10 (`YAW_MCP_MIN`, README "Tested with Yaw MCP 1.2.10 or
+  newer"); `@yawlabs/mcp-compliance` pinned to `0.21.5` exact (was `^0.20.4`), the
+  grader Yaw MCP 1.2.10 pins. All 11 tools already carry `readOnlyHint: true`, so they
+  are not refused under Yaw MCP 1.2.8's `readOnly: true` policy.
+
 ## [0.1.6] -- 2026-11-29
 
 ### Security
