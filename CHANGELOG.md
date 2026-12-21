@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- oam floor raised to 0.27.0 (`OAM_MIN` in `bin/ansible-mcp.mjs`), the latest oam
+  release. oam 0.26.1 and older, 0.26.1 dev builds included, are now below the floor:
+  the launcher passes them over, and a host on one hands off. oam 0.27.0 adds
+  per-invocation lifecycle-script trust for `install`/`add`/`update`, accepts
+  `--enable-source-maps`/`--process-timeout` on the hostable node-flag surface, honors
+  `child.unref()`/`ref()`, starts a POSIX `detached: true` child in a new session, and
+  honors `windowsVerbatimArguments` on non-shell Windows spawns; `oam run`, `oam
+  compile` and `oam check` are unchanged, and nothing here uses
+  `oam install`/`add`/`update`. Verified on the installed oam 0.27.0
+  (aarch64-pc-windows-msvc, `oam --version` -> "oam 0.27.0") hosted as
+  `oam run dist/index.js`: a full MCP handshake listing all 11 tools,
+  `ansible_role_interface` served (2 entry points, 5 defaults, 1 dependency), and
+  `oam check .` writes nothing into the working directory.
+- Yaw MCP floor raised to 1.2.11 (`YAW_MCP_MIN`, README "Tested with Yaw MCP 1.2.11 or
+  newer"). 1.2.11 still pins `@yawlabs/mcp-compliance` `0.21.5` exactly, so the
+  devDependency and `YAW_MCP_COMPLIANCE_RANGE` are unchanged. 1.2.11's changes are to
+  the gateway's own oam launch surface (its oam floor moved to 0.27.0,
+  `--pending-deprecation` and `--process-timeout` added to the hostable node flags,
+  `--enable-source-maps` reclassified, and the Windows `npx` rewrite gated on the host
+  oam version): nothing in the server-repo contract changes. All 11 tools already
+  carry `readOnlyHint: true`, so they are not refused under Yaw MCP 1.2.8's
+  `readOnly: true` policy.
+- Development dependency `typescript` bumped to `^7.1.2` (was `^7.0.2`); `tsc --noEmit`
+  and `oam check .` are clean on it, `npm run lint:fix` reported no changes, and the
+  suite passes (221 passed, 22 skipped, 13 files passed + 1 skipped).
+
 ## [0.1.7] -- 2026-12-16
 
 ### Security
