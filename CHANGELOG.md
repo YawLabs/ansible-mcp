@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- oam floor raised to 0.28.0 (`OAM_MIN` in `bin/ansible-mcp.mjs`), the latest oam
+  release. oam 0.27.x and older, dev builds included, are now below the floor: the
+  launcher passes them over, and a host on one hands off. 0.28.0 is runtime and
+  package-manager fixes -- `process.execArgv`/`process._eval` for eval flags and the
+  `fork()` eval strip, `Hash#update` on detached views, a single read of
+  `child_process`'s `windowsVerbatimArguments`, layout-memo invalidation on writing
+  `fs.open`, the code-cache sweep keeping its newest blob, an O(1) HTTP pool idle
+  reaper and the proven-origin `FRESH_GATE` rework, `oam update` skipping missing
+  optional peers and `oam install` pruning `extraneous` lockfile entries,
+  `OAM_TRUST_FILE` reporting a missing file as `OAM-PKG0007` -- with the hostable
+  node-flag tables (`NODE_STYLE_FLAGS`, `SPACED_VALUE_FLAGS`) byte-identical to
+  0.27.0. Nothing here uses those surfaces, so no code changed. Verified on the
+  installed oam 0.28.0 (aarch64-pc-windows-msvc, `oam --version` -> "oam 0.28.0"):
+  `oam run dist/index.js` completes a full MCP handshake listing all 11 tools, and
+  `oam check .` is clean and writes nothing into the working directory.
+- Yaw MCP floor raised to 1.2.12 (`YAW_MCP_MIN`, README "Tested with Yaw MCP 1.2.12 or
+  newer"). 1.2.12 still pins `@yawlabs/mcp-compliance` `0.21.5` exactly, so the
+  devDependency and `YAW_MCP_COMPLIANCE_RANGE` are unchanged. 1.2.12's changes are the
+  `yaw-mcp logs --follow` rotation-gap fix and the gateway's own oam floor moving to
+  0.28.0: nothing in the server-repo contract changes.
+- Development dependency `typescript` stays on `^7.1.2` (already bumped in 0.1.8);
+  re-verified `tsc --noEmit` and `oam check .` clean on TypeScript 7.1.2, `npm run
+  lint:fix` no changes, suite green (221 passed, 22 skipped).
+
 ## [0.1.8] -- 2026-12-20
 
 ### Changed
