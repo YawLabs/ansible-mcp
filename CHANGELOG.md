@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `fork()` eval strip, `Hash#update` on detached views, a single read of
   `child_process`'s `windowsVerbatimArguments`, layout-memo invalidation on writing
   `fs.open`, the code-cache sweep keeping its newest blob, an O(1) HTTP pool idle
-  reaper and the proven-origin `FRESH_GATE` rework, `oam update` skipping missing
+  reaper, `oam update` skipping missing
   optional peers and `oam install` pruning `extraneous` lockfile entries,
   `OAM_TRUST_FILE` reporting a missing file as `OAM-PKG0007` -- with the hostable
   node-flag tables (`NODE_STYLE_FLAGS`, `SPACED_VALUE_FLAGS`) byte-identical to
