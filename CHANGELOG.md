@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] -- 2026-12-21
+
 ### Changed
 - oam floor raised to 0.28.0 (`OAM_MIN` in `bin/ansible-mcp.mjs`), the latest oam
   release. oam 0.27.x and older, dev builds included, are now below the floor: the
